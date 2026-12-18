@@ -2,7 +2,9 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn(async () => ({ data: null, error: null }));
-vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ rpc }) }));
+const insert = vi.fn(async (_row: object) => ({ data: null, error: null as { message: string } | null }));
+const from = vi.fn((_table: string) => ({ insert }));
+vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ rpc, from }) }));
 
 import { GET, POST } from "./route";
 
@@ -16,6 +18,8 @@ beforeEach(() => {
   process.env.WHATSAPP_VERIFY_TOKEN = "verif";
   process.env.WHATSAPP_APP_SECRET = "appsecret";
   rpc.mockClear();
+  insert.mockClear();
+  from.mockClear();
 });
 
 describe("webhook WhatsApp", () => {
@@ -50,5 +54,27 @@ describe("webhook WhatsApp", () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "panne" } } as never);
     const body = statuses([{ id: "wamid.1", status: "read" }]);
     expect((await post(body, sign(body))).status).toBe(500);
+  });
+
+  it("enregistre chaque événement signé dans le journal, messages entrants compris", async () => {
+    const json = { entry: [{ changes: [{ value: { messages: [{ id: "x", text: { body: "Bonjour" } }] } }] }] };
+    const body = JSON.stringify(json);
+    expect((await post(body, sign(body))).status).toBe(200);
+    expect(from).toHaveBeenCalledWith("webhook_events");
+    expect(insert).toHaveBeenCalledWith({ source: "whatsapp", payload: json });
+  });
+
+  it("n'enregistre rien si la signature est fausse ou le corps illisible", async () => {
+    const body = statuses([{ id: "wamid.1", status: "delivered" }]);
+    await post(body, sign(body, "autre"));
+    expect((await post("pas du json", sign("pas du json"))).status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("un échec du journal n'empêche pas d'appliquer les statuts", async () => {
+    insert.mockResolvedValueOnce({ data: null, error: { message: "table absente" } });
+    const body = statuses([{ id: "wamid.1", status: "delivered" }]);
+    expect((await post(body, sign(body))).status).toBe(200);
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });
