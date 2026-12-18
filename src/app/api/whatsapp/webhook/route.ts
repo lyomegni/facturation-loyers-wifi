@@ -28,9 +28,14 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Corps illisible" }, { status: 400 });
   }
+  const db = createAdminClient();
+  // Journal brut de tout ce que Meta envoie (statuts, réponses des clients) : audit et diagnostic.
+  // Un échec du journal ne bloque pas le traitement, sinon Meta renverrait l'événement en boucle.
+  const { error: logError } = await db.from("webhook_events").insert({ source: "whatsapp", payload: json });
+  if (logError) console.error("[whatsapp] journal webhook", logError.message);
+
   const updates = parseStatusUpdates(json);
   if (updates.length === 0) return NextResponse.json({ updated: 0 });
-  const db = createAdminClient();
   for (const u of updates) {
     const { error } = await db.rpc("whatsapp_apply_status", { p_wamid: u.wamid, p_status: u.status, p_error: u.error });
     if (error) {

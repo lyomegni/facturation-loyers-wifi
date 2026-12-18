@@ -65,8 +65,13 @@ Numéros de test (environnement démo) : `237677777777` MTN réussi, `2376777777
    - `WHATSAPP_APP_SECRET` : Paramètres de l'application → Général → « Clé secrète » ;
    - `WHATSAPP_VERIFY_TOKEN` : une phrase secrète de votre choix (sert à l'étape suivante).
    Puis **Redeploy**.
-6. **Webhook** : WhatsApp → Configuration → Webhook : URL `https://<votre-domaine>/api/whatsapp/webhook`,
-   jeton de vérification = `WHATSAPP_VERIFY_TOKEN`, puis s'abonner au champ **messages**.
+6. **Webhook** : WhatsApp → Configuration → Webhook :
+   - URL de rappel : `https://facturation-loyers-wifi.vercel.app/api/whatsapp/webhook`
+   - Jeton de vérification : la valeur de `WHATSAPP_VERIFY_TOKEN`
+   - « Vérifier et enregistrer », puis s'abonner au champ **messages**.
+   Test avant de cliquer (doit répondre `123`) :
+   `curl "https://facturation-loyers-wifi.vercel.app/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=VOTRE_JETON&hub.challenge=123"`
+   Chaque événement signé reçu (statuts, réponses des clients) est gardé dans la table `webhook_events`.
 7. **Modèles de messages** : WhatsApp Manager → Modèles → Créer, catégorie **Utility**, langue **French**,
    avec exactement ces noms et ces textes (les `{{n}}` sont remplis par l'application) :
    - `facture_emise` : Bonjour {{1}}, {{2}} vous remercie de votre confiance. Votre facture {{3}} ({{4}}) d'un montant de {{5}} est disponible, avec une échéance au {{6}}. Vous pouvez la régler par Orange Money ou MTN MoMo ici : {{7}} . Bonne journée.
@@ -75,7 +80,7 @@ Numéros de test (environnement démo) : `237677777777` MTN réussi, `2376777777
    - `rappel_retard` : Bonjour {{1}}, sauf erreur de la part de {{2}}, votre facture {{3}} ({{4}}), échue le {{5}}, reste à régler pour un montant de {{6}}. Vous pouvez la régler ici : {{7}} . Si le paiement est déjà en cours, merci de ne pas tenir compte de ce message. Nous vous remercions de votre compréhension.
    - `recu_paiement` : Bonjour {{1}}, {{2}} a bien reçu votre paiement de {{3}} pour la facture {{4}} ({{5}}) le {{6}}. Votre facture acquittée est disponible ici : {{7}} . Merci pour votre confiance et à bientôt.
    Meta demande un exemple pour chaque variable (par ex. Jean Mballa, Immeuble Les Palmiers, FAC-2026-0001, Loyer décembre 2026, 75 000 FCFA, 05/12/2026, un lien). La validation prend de quelques minutes à 2 jours.
-8. **Base** : appliquer la migration `20261124000000_whatsapp.sql` dans Supabase (SQL Editor).
+8. **Base** : appliquer les migrations `20261124000000_whatsapp.sql` puis `20261218000000_webhook_events.sql` dans Supabase (SQL Editor), **avant** la mise en ligne du code.
 9. **Activer** : une fois les 5 modèles validés, cocher la case WhatsApp dans Paramètres. Pour tester d'abord,
    utilisez un client dont le numéro est l'un de vos numéros de test, puis « Renvoyer la facture sur WhatsApp ».
 
