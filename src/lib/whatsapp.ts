@@ -61,8 +61,15 @@ export async function sendTemplate(to: string, call: TemplateCall, fetchImpl: ty
 
   const err = json?.error;
   if (res.status >= 400 && res.status < 500 && err && typeof err === "object") {
-    const message = (err as Record<string, unknown>).message;
-    return { outcome: "echec", error: (typeof message === "string" && message ? message : `HTTP ${res.status}`).slice(0, 300) };
+    const e = err as Record<string, unknown>;
+    const message = typeof e.message === "string" && e.message ? e.message : `HTTP ${res.status}`;
+    // Meta précise souvent la cause (ex. nombre de variables attendu) dans error_data.details.
+    const data = e.error_data;
+    const details =
+      data && typeof data === "object" && typeof (data as Record<string, unknown>).details === "string"
+        ? ((data as Record<string, unknown>).details as string)
+        : "";
+    return { outcome: "echec", error: (details ? `${message} — ${details}` : message).slice(0, 500) };
   }
   return uncertain(`HTTP ${res.status}`);
 }

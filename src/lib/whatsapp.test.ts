@@ -57,6 +57,21 @@ describe("sendTemplate", () => {
     expect(r).toEqual({ outcome: "echec", error: "Template name does not exist" });
   });
 
+  it("refus explicite : garde le détail fourni par Meta (error_data.details)", async () => {
+    const body = {
+      error: {
+        message: "(#132000) Number of parameters does not match the expected number of params",
+        error_data: { details: "body: number of localizable_params (7) does not match the expected number of params (6)" },
+      },
+    };
+    const r = await sendTemplate("+237699000000", call, fakeFetch(400, body).impl);
+    expect(r).toEqual({
+      outcome: "echec",
+      error:
+        "(#132000) Number of parameters does not match the expected number of params — body: number of localizable_params (7) does not match the expected number of params (6)",
+    });
+  });
+
   it("réponse ambiguë : incertain", async () => {
     expect((await sendTemplate("+237699000000", call, fakeFetch(503, {}).impl)).outcome).toBe("incertain");
     expect((await sendTemplate("+237699000000", call, fakeFetch(200, {}).impl)).outcome).toBe("incertain");
